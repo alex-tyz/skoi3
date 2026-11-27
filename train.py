@@ -7,7 +7,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 from torchvision.datasets import ImageFolder
 
-from model import CLASSES, IMAGE_SIZE, image_transform, new_model
+from model import CLASSES, IMAGE_SIZE, image_transform, load_checkpoint, new_model
 
 
 ROOT = Path(__file__).resolve().parent
@@ -46,6 +46,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=16)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--architecture", choices=("simple", "mobilenet"), default="simple")
+    parser.add_argument("--initialize", type=Path, help="Start from weights from an earlier experiment")
     args = parser.parse_args()
     if args.epochs < 1 or args.threads < 1:
         parser.error("epochs and threads must be positive")
@@ -56,7 +57,12 @@ def main():
     val_data = load_split(args.data, "val", architecture=args.architecture)
     train_batches = DataLoader(train_data, batch_size=32, shuffle=True)
     val_batches = DataLoader(val_data, batch_size=64)
-    model = new_model(args.architecture, pretrained=True)
+    if args.initialize is None:
+        model = new_model(args.architecture, pretrained=True)
+    else:
+        model, initial = load_checkpoint(args.initialize)
+        if initial.get("architecture", "simple") != args.architecture:
+            parser.error("--architecture must match the initial checkpoint")
     loss_fn = nn.CrossEntropyLoss()
     learning_rate = 0.0003 if args.architecture == "mobilenet" else 0.001
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=0.0001)

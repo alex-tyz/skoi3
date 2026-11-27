@@ -53,10 +53,10 @@ def plot_history(history, epoch, output):
     plt.close(fig)
 
 
-def plot_confusion(results, output):
+def plot_confusion(results, output, validation_title):
     fig, axes = plt.subplots(1, 2, figsize=(8.5, 4))
     labels = [NAMES[name] for name in CLASSES]
-    for axis, split, title in zip(axes, ("val", "test"), ("Валидация OwlEye", "Тест на веб-формах")):
+    for axis, split, title in zip(axes, ("val", "test"), (validation_title, "Тест на веб-формах")):
         values = results[split]["confusion"]
         max_count = max(map(max, values))
         axis.imshow(values, cmap="Blues", vmin=0, vmax=max_count)
@@ -93,9 +93,12 @@ def plot_examples(records, data, output):
 def main():
     parser = argparse.ArgumentParser(description="Evaluate saved weights and create report artifacts")
     parser.add_argument("--data", type=Path, default=ROOT / "data")
+    parser.add_argument("--test-root", type=Path, help="Data root containing the independent test folder")
+    parser.add_argument("--validation-title", default="Валидация OwlEye")
     parser.add_argument("--output", type=Path, default=ROOT / "results")
     args = parser.parse_args()
     data = args.data.resolve()
+    test_root = (args.test_root or data).resolve()
     output = args.output.resolve()
     torch.set_num_threads(3)
     model, checkpoint = load_checkpoint(output / "model.pt")
@@ -107,9 +110,10 @@ def main():
     loss, accuracy = run_epoch(model, DataLoader(train, batch_size=64), nn.CrossEntropyLoss())
     results = {"train": {"images": len(train), "correct": round(len(train) * accuracy),
                          "accuracy": accuracy, "loss": loss}}
-    for split in ("val", "test"):
-        dataset = load_split(data, split, architecture=architecture)
-        records, results[split] = predict_split(model, dataset, data)
+    validation = load_split(data, "val", architecture=architecture)
+    _, results["val"] = predict_split(model, validation, data)
+    test = load_split(test_root, "test", architecture=architecture)
+    records, results["test"] = predict_split(model, test, test_root)
     if len(records) < 50:
         parser.error("The test set must contain at least 50 labeled screenshots")
 
@@ -117,7 +121,7 @@ def main():
         writer = csv.DictWriter(stream, fieldnames=list(records[0]))
         writer.writeheader()
         writer.writerows(records)
-    with (data / "test/labels.csv").open(encoding="utf-8", newline="") as stream:
+    with (test_root / "test/labels.csv").open(encoding="utf-8", newline="") as stream:
         labels = {f'test/{row["path"]}': row for row in csv.DictReader(stream)}
     if len(labels) != len(records) or any(labels.get(row["path"], {}).get("class") != row["label"] for row in records):
         parser.error("The test manifest does not match the images and class folders")
@@ -134,8 +138,8 @@ def main():
                "splits": results, "test_by_defect": by_defect}
     (output / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     plot_history(history, epoch, output)
-    plot_confusion(results, output)
-    plot_examples(records, data, output)
+    plot_confusion(results, output, args.validation_title)
+    plot_examples(records, test_root, output)
     for split, stats in results.items():
         print(f'{split}: {stats["correct"]}/{stats["images"]} ({stats["accuracy"]:.2%})')
 

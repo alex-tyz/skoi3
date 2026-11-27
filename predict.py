@@ -10,7 +10,7 @@ from model import CLASSES, image_transform, load_checkpoint
 def main():
     parser = argparse.ArgumentParser(description="Classify one UI screenshot")
     parser.add_argument("image", type=Path)
-    parser.add_argument("--model", type=Path, default=Path(__file__).resolve().parent / "results/model.pt")
+    parser.add_argument("--model", type=Path, default=Path(__file__).resolve().parent / "results/web/model.pt")
     args = parser.parse_args()
     torch.set_num_threads(2)
     try:
