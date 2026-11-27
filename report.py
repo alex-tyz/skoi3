@@ -12,7 +12,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from model import CLASSES, load_checkpoint
-from train import ROOT, load_split, run_epoch
+from train import ROOT, WEB_DATA, load_split, run_epoch
 
 
 NAMES = {"defect": "Дефект", "ok": "Норма"}
@@ -53,10 +53,10 @@ def plot_history(history, epoch, output):
     plt.close(fig)
 
 
-def plot_confusion(results, output, validation_title):
+def plot_confusion(results, output):
     fig, axes = plt.subplots(1, 2, figsize=(8.5, 4))
     labels = [NAMES[name] for name in CLASSES]
-    for axis, split, title in zip(axes, ("val", "test"), (validation_title, "Тест на веб-формах")):
+    for axis, split, title in zip(axes, ("val", "test"), ("Валидация", "Итоговый тест")):
         values = results[split]["confusion"]
         max_count = max(map(max, values))
         axis.imshow(values, cmap="Blues", vmin=0, vmax=max_count)
@@ -92,39 +92,38 @@ def plot_examples(records, data, output):
 
 def main():
     parser = argparse.ArgumentParser(description="Evaluate saved weights and create report artifacts")
-    parser.add_argument("--data", type=Path, default=ROOT / "data")
-    parser.add_argument("--test-root", type=Path, help="Data root containing the independent test folder")
-    parser.add_argument("--validation-title", default="Валидация OwlEye")
+    parser.add_argument("--data", type=Path, default=WEB_DATA)
+    parser.add_argument("--test-root", type=Path, default=ROOT / "data",
+                        help="Data root containing the independent test folder")
     parser.add_argument("--output", type=Path, default=ROOT / "results")
     args = parser.parse_args()
     data = args.data.resolve()
-    test_root = (args.test_root or data).resolve()
+    test_root = args.test_root.resolve()
     output = args.output.resolve()
     torch.set_num_threads(3)
     model, checkpoint = load_checkpoint(output / "model.pt")
     with (output / "history.csv").open(encoding="utf-8", newline="") as stream:
         history = list(csv.DictReader(stream))
 
-    architecture = checkpoint.get("architecture", "simple")
-    train = load_split(data, "train", architecture=architecture)
+    train = load_split(data, "train")
     loss, accuracy = run_epoch(model, DataLoader(train, batch_size=64), nn.CrossEntropyLoss())
     results = {"train": {"images": len(train), "correct": round(len(train) * accuracy),
                          "accuracy": accuracy, "loss": loss}}
-    validation = load_split(data, "val", architecture=architecture)
+    validation = load_split(data, "val")
     _, results["val"] = predict_split(model, validation, data)
-    test = load_split(test_root, "test", architecture=architecture)
+    test = load_split(test_root, "test")
     records, results["test"] = predict_split(model, test, test_root)
     if len(records) < 50:
         parser.error("The test set must contain at least 50 labeled screenshots")
 
-    with (output / "test_predictions.csv").open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(records[0]))
-        writer.writeheader()
-        writer.writerows(records)
     with (test_root / "test/labels.csv").open(encoding="utf-8", newline="") as stream:
         labels = {f'test/{row["path"]}': row for row in csv.DictReader(stream)}
     if len(labels) != len(records) or any(labels.get(row["path"], {}).get("class") != row["label"] for row in records):
         parser.error("The test manifest does not match the images and class folders")
+    with (output / "test_predictions.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(records[0]))
+        writer.writeheader()
+        writer.writerows(records)
     by_defect = {}
     for row in records:
         kind = labels[row["path"]]["defect_type"]
@@ -133,12 +132,12 @@ def main():
         summary["correct"] += int(row["label"] == row["prediction"])
 
     epoch = checkpoint["epoch"]
-    metrics = {"classes": CLASSES, "architecture": architecture, "epochs": len(history), "best_epoch": epoch,
+    metrics = {"classes": CLASSES, "architecture": checkpoint["architecture"], "epochs": len(history), "best_epoch": epoch,
                "parameters": sum(p.numel() for p in model.parameters()),
                "splits": results, "test_by_defect": by_defect}
     (output / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     plot_history(history, epoch, output)
-    plot_confusion(results, output, args.validation_title)
+    plot_confusion(results, output)
     plot_examples(records, test_root, output)
     for split, stats in results.items():
         print(f'{split}: {stats["correct"]}/{stats["images"]} ({stats["accuracy"]:.2%})')

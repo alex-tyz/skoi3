@@ -5,44 +5,44 @@
   ],
   "architecture": "mobilenet",
   "epochs": 10,
-  "best_epoch": 1,
+  "best_epoch": 9,
   "parameters": 1519906,
   "splits": {
     "train": {
-      "images": 800,
-      "correct": 431,
-      "accuracy": 0.53875,
-      "loss": 0.684241373538971
+      "images": 400,
+      "correct": 389,
+      "accuracy": 0.9725,
+      "loss": 0.07726623967289925
     },
     "val": {
-      "images": 200,
-      "correct": 106,
-      "accuracy": 0.53,
-      "loss": 0.6921550965309143,
+      "images": 80,
+      "correct": 75,
+      "accuracy": 0.9375,
+      "loss": 0.18927824199199678,
       "confusion": [
         [
-          36,
-          64
+          38,
+          2
         ],
         [
-          30,
-          70
+          3,
+          37
         ]
       ]
     },
     "test": {
       "images": 60,
-      "correct": 28,
-      "accuracy": 0.4666666666666667,
-      "loss": 0.7186224619547527,
+      "correct": 45,
+      "accuracy": 0.75,
+      "loss": 0.5402538935343425,
       "confusion": [
         [
-          28,
-          2
+          23,
+          7
         ],
         [
-          30,
-          0
+          8,
+          22
         ]
       ]
     }
@@ -50,15 +50,15 @@
   "test_by_defect": {
     "overlap": {
       "images": 15,
-      "correct": 14
+      "correct": 10
     },
     "clipped": {
       "images": 15,
-      "correct": 14
+      "correct": 13
     },
     "none": {
       "images": 30,
-      "correct": 0
+      "correct": 22
     }
   }
 }
