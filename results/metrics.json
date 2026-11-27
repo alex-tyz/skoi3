@@ -1,0 +1,64 @@
+{
+  "classes": [
+    "defect",
+    "ok"
+  ],
+  "architecture": "mobilenet",
+  "epochs": 10,
+  "best_epoch": 1,
+  "parameters": 1519906,
+  "splits": {
+    "train": {
+      "images": 800,
+      "correct": 431,
+      "accuracy": 0.53875,
+      "loss": 0.684241373538971
+    },
+    "val": {
+      "images": 200,
+      "correct": 106,
+      "accuracy": 0.53,
+      "loss": 0.6921550965309143,
+      "confusion": [
+        [
+          36,
+          64
+        ],
+        [
+          30,
+          70
+        ]
+      ]
+    },
+    "test": {
+      "images": 60,
+      "correct": 28,
+      "accuracy": 0.4666666666666667,
+      "loss": 0.7186224619547527,
+      "confusion": [
+        [
+          28,
+          2
+        ],
+        [
+          30,
+          0
+        ]
+      ]
+    }
+  },
+  "test_by_defect": {
+    "overlap": {
+      "images": 15,
+      "correct": 14
+    },
+    "clipped": {
+      "images": 15,
+      "correct": 14
+    },
+    "none": {
+      "images": 30,
+      "correct": 0
+    }
+  }
+}
